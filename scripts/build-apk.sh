@@ -106,6 +106,26 @@ if command -v go >/dev/null; then
 else
   echo "build-apk.sh: no Go: the app cannot prepare a downloaded firmware"
 fi
+# The optional Mali PanVK ICD (application-loadable; Gpu.java selects it only on Mali/API 35+).
+if [ -f build/gpu/panvk/libvulkan_panfrost.so ]; then
+  cp build/gpu/panvk/libvulkan_panfrost.so "$O/lib/arm64-v8a/libvulkan_panfrost.so"
+  (cd "$O" && zip -q base.apk lib/arm64-v8a/libvulkan_panfrost.so)
+  mkdir -p "$O/assets"
+  {
+    echo
+    echo "== Mesa PanVK Android ICD: panvk-kbase-v26.3.1 =="
+    cat gpu/panvk/NOTICE.md
+    for f in gpu/panvk/LICENSES/*.txt; do
+      echo
+      echo "== ${f##*/} =="
+      cat "$f"
+    done
+  } >> "$O/assets/NOTICES.txt"
+  (cd "$O" && zip -q base.apk assets/NOTICES.txt)
+else
+  echo "build-apk.sh: no build/gpu/panvk/libvulkan_panfrost.so: PanVK unavailable; Mali may fall back to the system driver"
+fi
+
 # The licenses of Turnip and libadrenotools, where the package carries them (above).
 if [ -f "$O/lib/arm64-v8a/libvulkan_freedreno.so" ]; then
   mkdir -p "$O/assets"
