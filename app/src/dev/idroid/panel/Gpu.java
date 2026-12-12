@@ -167,8 +167,9 @@ final class Gpu {
     /**
      * Can this device's GPU draw for iOS? The host is started as a boot starts it (without
      * the display, on a socket of its own) and asked nothing: it listens once the library
-     * has taken the device. With the device's driver, then with Turnip where the package
-     * carries it. A few seconds; not on the main thread.
+     * has taken the device. The system driver is tried first, then PanVK on Mali and
+     * Turnip where the package carries it (a previously successful alternate is tried first).
+     * A few seconds; not on the main thread.
      */
     static Probe probe(Context c) {
         File host = new File(c.getApplicationInfo().nativeLibraryDir, HOST);
@@ -204,11 +205,8 @@ final class Gpu {
     }
 
     /**
-     * The drivers to try, in order: false for the device's own, true for Turnip. Turnip only
-     * where the package carries it; first where the last host that took a device had it, with
-     * this package and this system (`home`'s record, stamped: an update of either can change
-     * which driver takes the device, the device's own first again then; none given: the device's
-     * own first).
+     * Try the last successful alternate first when its stamp still matches, then the system
+     * driver, PanVK on Mali, and Turnip where packaged.
      */
     private static List<String> drivers(Context c, File home) {
         boolean panvk = carriesPanvk(c);
