@@ -24,9 +24,34 @@ typedef void (*VoidFunction)(void);
 typedef VoidFunction (*GetInstanceProcAddr)(void* instance, const char* name);
 
 static GetInstanceProcAddr target;
+static void *icd_handle;  // Keep a directly loaded ICD alive for the host's lifetime.
 static pthread_once_t once = PTHREAD_ONCE_INIT;
 
+
 static void open_loader(void) {
+    // PanVK is a Mesa Vulkan ICD, not an Android HWVulkan HAL module. Load its
+    // application-loadable ICD entry point directly instead of sending it through
+    // libadrenotools' Adreno HAL replacement path.
+    const char* icd = getenv("IDROID_VULKAN_ICD_PATH");
+    if (icd && *icd) {
+        icd_handle = dlopen(icd, RTLD_NOW | RTLD_LOCAL);
+        if (!icd_handle) {
+            fprintf(stderr, "libidroid_vulkan: cannot load ICD %s: %s\\n", icd, dlerror());
+            return;  // Do not fall through to Turnip when PanVK was explicitly requested.
+        }
+        target = (GetInstanceProcAddr)dlsym(icd_handle, "vk_icdGetInstanceProcAddr");
+        if (!target)
+            target = (GetInstanceProcAddr)dlsym(icd_handle, "vkGetInstanceProcAddr");
+        if (!target) {
+            fprintf(stderr, "libidroid_vulkan: ICD %s has no ICD entry point: %s\\n", icd, dlerror());
+            dlclose(icd_handle);
+            icd_handle = NULL;
+            return;
+        }
+        fprintf(stderr, "libidroid_vulkan: direct ICD loaded: %s\\n", icd);
+        return;
+    }
+
     const char* dir = getenv("IDROID_VULKAN_DRIVER_DIR");
     const char* hooks = getenv("IDROID_VULKAN_HOOK_DIR");
     const char* name = getenv("IDROID_VULKAN_DRIVER_NAME");
