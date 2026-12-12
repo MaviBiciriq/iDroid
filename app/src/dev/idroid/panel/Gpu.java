@@ -50,6 +50,8 @@ final class Gpu {
      * as Qualcomm's for the Adreno 740 is (no shaderInt64).
      */
     static final String TURNIP = "libvulkan_freedreno.so";
+    /** Mesa PanVK is an application-loadable ICD for Mali's mali_kbase interface. */
+    static final String PANVK = "libvulkan_panfrost.so";
     private static final String SHIM = "libidroid_vulkan.so";
     /** Beside the root: the driver the last host that took a device had, "turnip" or "system". */
     private static final String DRIVER = "gpu-driver";
@@ -110,7 +112,7 @@ final class Gpu {
             boolean watch = Device.current(c) == Device.WATCH;
             boolean stuck = false;
             for (int pass = 0; pass < (watch ? 2 : 1) && !stuck; pass++)
-            for (boolean turnip : drivers(c, home)) {
+            for (String driverName : drivers(c, home)) {
                 boolean small = pass == 1;
                 // The frames go to this app's window through the relay the package carries for a
                 // host of another user (the development boot's): for this one it only connects.
@@ -119,7 +121,7 @@ final class Gpu {
                 // the driver's, so that they can change them.
                 List<String> cmd = new ArrayList<>();
                 cmd.add(host.getPath());
-                cmd.addAll(driver(c, turnip));
+                cmd.addAll(driver(c, driverName));
                 List<String> flags = Kernel.lines(new File(home, "gpu-host.args"));
                 if (flags.isEmpty()) cmd.add("-v"); else cmd.addAll(flags);
                 // The pictures are the guest's panel (--mode): the app lays the panel out by
@@ -140,15 +142,15 @@ final class Gpu {
                 Process p = launch(cmd, dir, log, small);
                 // It listens once it has its device: a moment where there is one.
                 if (listens(p, log, from, SOCKET)) {
-                    Log.i(TAG, "the GPU's host is up (" + (turnip ? "Turnip" : "the device's driver")
+                    Log.i(TAG, "the GPU's host is up (" + driverName
                             + (small ? ", for the apps alone" : "") + ")");
-                    remember(c, home, turnip);
+                    remember(c, home, driverName);
                     List<String> o = options(c, home);
                     if (small) Collections.addAll(o, "--gpu-not", "backboardd");
                     return o;
                 }
                 boolean ended = end(p);
-                Log.w(TAG, "the GPU's host did not start with " + (turnip ? "Turnip" : "the device's driver"));
+                Log.w(TAG, "the GPU's host did not start with " + driverName);
                 // One that has not ended may still hold the socket: no other is tried.
                 if (!ended) { stuck = true; break; }
             }
@@ -179,17 +181,17 @@ final class Gpu {
             boolean watch = Device.current(c) == Device.WATCH;
             boolean stuck = false;
             for (int pass = 0; pass < (watch ? 2 : 1) && !stuck; pass++)
-            for (boolean turnip : drivers(c, null)) {
+            for (String driverName : drivers(c, null)) {
                 List<String> cmd = new ArrayList<>();
                 cmd.add(host.getPath());
-                cmd.addAll(driver(c, turnip));
+                cmd.addAll(driver(c, driverName));
                 Collections.addAll(cmd, "-v", SOCKET + "-probe");
                 long from = log.length();
                 Process p = launch(cmd, dir, log, pass == 1);
                 boolean up = listens(p, log, from, SOCKET + "-probe");
                 boolean ended = end(p);
                 if (up) {
-                    remember(c, home, turnip);
+                    remember(c, home, driverName);
                     return pass == 1 ? Probe.APPS : Probe.YES;
                 }
                 if (!ended) { stuck = true; break; }
@@ -208,14 +210,32 @@ final class Gpu {
      * which driver takes the device, the device's own first again then; none given: the device's
      * own first).
      */
-    private static List<Boolean> drivers(Context c, File home) {
-        boolean carried = carriesTurnip(c);
-        boolean last = carried && home != null
-                && Kernel.lines(new File(home, DRIVER)).equals(java.util.Arrays.asList("turnip", stamp(c)));
-        List<Boolean> order = new ArrayList<>();
-        order.add(last);
-        if (carried) order.add(!last);
+    private static List<String> drivers(Context c, File home) {
+        boolean panvk = carriesPanvk(c);
+        boolean turnip = carriesTurnip(c);
+        List<String> order = new ArrayList<>();
+        if (home != null) {
+            List<String> saved = Kernel.lines(new File(home, DRIVER));
+            if (saved.size() >= 2 && saved.get(1).equals(stamp(c))) {
+                String previous = saved.get(0);
+                if ((previous.equals("panvk") && panvk)
+                        || (previous.equals("turnip") && turnip)) order.add(previous);
+            }
+        }
+        if (!order.contains("system")) order.add("system");
+        if (panvk && !order.contains("panvk")) order.add("panvk");
+        if (turnip && !order.contains("turnip")) order.add("turnip");
         return order;
+    }
+
+    static boolean carriesPanvk(Context c) {
+        // The published G615 package requires Android 15/API 35 or later and /dev/mali0.
+        // Checking the node avoids trying a Mali-only ICD on Adreno/PowerVR devices.
+        File libs = new File(c.getApplicationInfo().nativeLibraryDir);
+        return android.os.Build.VERSION.SDK_INT >= 35
+                && new File("/dev/mali0").exists()
+                && new File(libs, PANVK).isFile()
+                && new File(libs, SHIM).isFile();
     }
 
     static boolean carriesTurnip(Context c) {
@@ -224,24 +244,27 @@ final class Gpu {
     }
 
     /**
-     * The host's options for a driver: none for the device's own; for Turnip, --driver and the
-     * selected mode. By default its buffers are uncompressed (TU_DEBUG=noubwc). With UBWC,
-     * both drivers must set TP_UBWC_FLAG_HINT alike. Where they differ, SurfaceFlinger can show
-     * diamond-shaped black dots (docs/gpu/adreno-740-turnip.md). gpu-host.args comes after these
-     * options and can override them for debugging.
+     * The host's options for a selected driver. PanVK is loaded as a Mesa ICD through
+     * vk_icdGetInstanceProcAddr; it does not go through libadrenotools' Adreno HAL path.
      */
-    private static List<String> driver(Context c, boolean turnip) {
+    private static List<String> driver(Context c, String driverName) {
         List<String> o = new ArrayList<>();
-        if (!turnip) return o;
+        String libs = c.getApplicationInfo().nativeLibraryDir;
+        if ("panvk".equals(driverName)) {
+            Collections.addAll(o, "--env", "IDROID_VULKAN_ICD_PATH=" + new File(libs, PANVK).getPath(),
+                    "--driver", libs);
+            return o;
+        }
+        if (!"turnip".equals(driverName)) return o;
         for (String env : TurnipMode.current(c).env) Collections.addAll(o, "--env", env);
-        Collections.addAll(o, "--driver", c.getApplicationInfo().nativeLibraryDir);
+        Collections.addAll(o, "--driver", libs);
         return o;
     }
 
     /** Records the driver that took the device, with this package's and this system's stamp. */
-    private static void remember(Context c, File home, boolean turnip) {
+    private static void remember(Context c, File home, String driverName) {
         if (home == null) return;
-        String record = (turnip ? "turnip" : "system") + "\n" + stamp(c) + "\n";
+        String record = driverName + "\n" + stamp(c) + "\n";
         try (OutputStream out = new FileOutputStream(new File(home, DRIVER))) {
             out.write(record.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         } catch (IOException e) {
