@@ -45,7 +45,7 @@ static void open_loader(void) {
             (NegotiateLoaderICDInterfaceVersion)dlsym(
                 icd_handle, "vk_icdNegotiateLoaderICDInterfaceVersion");
         if (!negotiate) {
-            fprintf(stderr, "libidroid_vulkan: ICD %s has no loader negotiation entry point: %s\\n",
+            fprintf(stderr, "libidroid_vulkan: ICD %s has no loader negotiation entry point: %s\n",
                     icd, dlerror());
             dlclose(icd_handle);
             icd_handle = NULL;
@@ -54,7 +54,7 @@ static void open_loader(void) {
         uint32_t interface_version = 5;
         int32_t negotiation_result = negotiate(&interface_version);
         if (negotiation_result != 0) {
-            fprintf(stderr, "libidroid_vulkan: ICD %s rejected loader interface 5 (result=%d)\\n",
+            fprintf(stderr, "libidroid_vulkan: ICD %s rejected loader interface 5 (result=%d)\n",
                     icd, negotiation_result);
             dlclose(icd_handle);
             icd_handle = NULL;
@@ -65,12 +65,12 @@ static void open_loader(void) {
         if (!target)
             target = (GetInstanceProcAddr)dlsym(icd_handle, "vkGetInstanceProcAddr");
         if (!target) {
-            fprintf(stderr, "libidroid_vulkan: ICD %s has no ICD entry point: %s\\n", icd, dlerror());
+            fprintf(stderr, "libidroid_vulkan: ICD %s has no ICD entry point: %s\n", icd, dlerror());
             dlclose(icd_handle);
             icd_handle = NULL;
             return;
         }
-        fprintf(stderr, "libidroid_vulkan: direct ICD loaded: %s (loader interface %u)\\n",
+        fprintf(stderr, "libidroid_vulkan: direct ICD loaded: %s (loader interface %u)\n",
                 icd, interface_version);
         return;
     }
