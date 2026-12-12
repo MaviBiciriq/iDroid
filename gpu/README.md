@@ -408,14 +408,15 @@ The system driver remains first in automatic mode unless PanVK was the last
 successful driver; Turnip remains an independent fallback on supported
 Adreno devices.
 
-**Important compatibility gate:** loading PanVK and enumerating Mali-G615 do
-not prove that iDroid can render iOS. The current metal2vulkan runtime has a
-strict Vulkan feature/limit floor. PanVK's published G615 feature matrix still
-marks several graphics features required by that floor as unavailable
-(including geometry/tessellation-related capabilities and multi-viewport).
-The host therefore refuses the device when it is below the floor and continues
-to the next driver; no Vulkan feature is fabricated. Full iDroid Mali support
-requires either implementing the missing PanVK features or adding correct
-fallbacks in metal2vulkan, then passing the existing GPU regression and
-end-to-end iOS rendering tests. This integration is the app-private ICD
-packaging/loading milestone, not a claim of completed Metal-on-PanVK support.
+**Important compatibility gate:** the Android ICD loading path is not itself proof
+of Metal rendering. iDroid's pinned `metal2vulkan` floor checks concrete Vulkan
+feature bits and limits, including `bufferDeviceAddress`, `shaderInt64`,
+`robustImageAccess2`, tessellation, multiple viewports, viewport-index output,
+and several descriptor-indexing requirements. PanVK's G615 project contains
+GPU pre-raster paths and tests for some of these graphics workloads, but those
+tests must not be confused with the Vulkan core feature bits the translator
+queries. The exact embedded binary must pass iDroid's floor and the existing
+GPU regressions before this can be called working Mali support. The host
+rejects a below-floor device and the app tries the next driver; no Vulkan
+feature is fabricated. This change is the app-private ICD packaging/loading
+milestone, not a claim of completed Metal-on-PanVK support.
