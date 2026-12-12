@@ -38,6 +38,10 @@ if ! "$NM" -D "$TMP" | grep -Fq "vk_icdNegotiateLoaderICDInterfaceVersion"; then
     echo "PanVK loader negotiation entry point missing" >&2
     exit 1
 fi
+if ! "$NM" -D "$TMP" | grep -Fq "vk_icdGetPhysicalDeviceProcAddr"; then
+    echo "PanVK physical-device dispatch entry point missing" >&2
+    exit 1
+fi
 if ! "$READELF" -h "$TMP" | grep -Fq "AArch64"; then
     echo "PanVK binary is not AArch64" >&2
     exit 1
