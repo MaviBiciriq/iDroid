@@ -404,9 +404,10 @@ At runtime, `Gpu.java` considers PanVK only on Android API 35+ devices with
 Vulkan shim opens the ICD directly through `vk_icdGetInstanceProcAddr`.
 This deliberately bypasses libadrenotools' Adreno/HWVulkan replacement path:
 PanVK is a normal Mesa ICD, not a Qualcomm Turnip driver or Android HAL module.
-The system driver remains first in automatic mode unless PanVK was the last
-successful driver; Turnip remains an independent fallback on supported
-Adreno devices.
+On a fresh Mali setup PanVK is tried first, then the system ICD. A driver
+that succeeds is remembered with the app/system build stamp and tried first
+on later boots. Turnip remains an independent fallback on supported
+non-Mali devices.
 
 **Important compatibility gate:** the Android ICD loading path is not itself proof
 of Metal rendering. iDroid's pinned `metal2vulkan` floor checks concrete Vulkan
