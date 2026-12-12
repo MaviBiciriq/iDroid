@@ -36,19 +36,19 @@ static void open_loader(void) {
     if (icd && *icd) {
         icd_handle = dlopen(icd, RTLD_NOW | RTLD_LOCAL);
         if (!icd_handle) {
-            fprintf(stderr, "libidroid_vulkan: cannot load ICD %s: %s\\n", icd, dlerror());
+            fprintf(stderr, "libidroid_vulkan: cannot load ICD %s: %s\n", icd, dlerror());
             return;  // Do not fall through to Turnip when PanVK was explicitly requested.
         }
         target = (GetInstanceProcAddr)dlsym(icd_handle, "vk_icdGetInstanceProcAddr");
         if (!target)
             target = (GetInstanceProcAddr)dlsym(icd_handle, "vkGetInstanceProcAddr");
         if (!target) {
-            fprintf(stderr, "libidroid_vulkan: ICD %s has no ICD entry point: %s\\n", icd, dlerror());
+            fprintf(stderr, "libidroid_vulkan: ICD %s has no ICD entry point: %s\n", icd, dlerror());
             dlclose(icd_handle);
             icd_handle = NULL;
             return;
         }
-        fprintf(stderr, "libidroid_vulkan: direct ICD loaded: %s\\n", icd);
+        fprintf(stderr, "libidroid_vulkan: direct ICD loaded: %s\n", icd);
         return;
     }
 
