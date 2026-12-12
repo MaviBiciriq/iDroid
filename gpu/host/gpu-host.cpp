@@ -3214,8 +3214,9 @@ static void exit_on_sigterm() {
   }).detach();
 }
 
-// --driver DIR: Vulkan through the driver in DIR (libvulkan_freedreno.so, Mesa's Turnip) in
-// place of the device's own, where that is below metal2vulkan's floor. libidroid_vulkan.so
+// --driver DIR: route Vulkan through libidroid_vulkan.so. With IDROID_VULKAN_ICD_PATH
+// the shim loads an app-loadable Mesa ICD directly (PanVK); otherwise it uses
+// libadrenotools to replace the system Vulkan HAL driver (Turnip). libidroid_vulkan.so
 // beside this program (vulkan_shim.c) is then the Vulkan loader the library opens: its soname is
 // libvulkan.so.1, the first name metal2vulkan's runtime opens, so loaded here first it is the
 // one the library finds; it opens the system's loader through libadrenotools, which has that
