@@ -18,11 +18,18 @@ O=build/apk
 # VERSION_CODE give them.
 if [ -z "$VERSION_NAME" ]; then
   VERSION_NAME="$(git describe --tags --match 'v[0-9]*' --dirty 2>/dev/null | sed 's/^v//')"
-  [ -n "$VERSION_NAME" ] || { VERSION_NAME=0.0-unknown; echo "build-apk.sh: no git tag: version $VERSION_NAME"; }
+  if [ -z "$VERSION_NAME" ]; then
+    COMMIT="$(git rev-parse --short=12 HEAD 2>/dev/null || true)"
+    if [ -n "$COMMIT" ]; then VERSION_NAME="0.0-g$COMMIT"; else VERSION_NAME=0.0-unknown; fi
+    echo "build-apk.sh: warning: no git version tag; using $VERSION_NAME"
+  fi
 fi
 if [ -z "$VERSION_CODE" ]; then
-  VERSION_CODE="$(git rev-list --count HEAD 2>/dev/null)"
-  [ -n "$VERSION_CODE" ] || { VERSION_CODE=1; echo "build-apk.sh: no git history: version code 1"; }
+  VERSION_CODE="$(git rev-list --count HEAD 2>/dev/null || true)"
+  if [ -z "$VERSION_CODE" ]; then
+    VERSION_CODE=1
+    echo "build-apk.sh: warning: no git history; using version code $VERSION_CODE"
+  fi
 fi
 rm -rf "$O" && mkdir -p "$O/classes" "$O/dex" "$O/gen"
 "$BT/aapt2" compile --dir app/res -o "$O/res.zip"
@@ -77,10 +84,10 @@ if [ -f build/gpu/host/bin/gpu-host ] && { [ -d build/gpu/bundle/reims-graphics.
     DRIVER_LIBS="$(cd build/gpu/driver && ls *.so | sed 's|^|lib/arm64-v8a/|')"
     (cd "$O" && zip -q base.apk $DRIVER_LIBS)
   else
-    echo "build-apk.sh: no build/gpu/driver: no Turnip where the device's driver is below the floor"
+    echo "build-apk.sh: missing: build/gpu/driver/libvulkan_freedreno.so (Turnip fallback driver)"
   fi
 else
-  echo "build-apk.sh: no build/gpu: the app will draw on the CPU"
+  echo "build-apk.sh: missing: build/gpu (GPU host and Metal bundle; CPU rendering fallback)"
 fi
 # The firmware's preparation on the device (tools/fwprep, Go with cgo for LZFSE): what the
 # app's first-run guide runs after the download (app/src/.../FirmwareInstall.java).
@@ -104,7 +111,7 @@ if command -v go >/dev/null; then
   } > "$O/assets/NOTICES.txt"
   (cd "$O" && zip -q base.apk assets/NOTICES.txt)
 else
-  echo "build-apk.sh: no Go: the app cannot prepare a downloaded firmware"
+  echo "build-apk.sh: missing: Go toolchain (fwprep cannot be built; firmware preparation unavailable)"
 fi
 # The optional Mali PanVK ICD (application-loadable; Gpu.java selects it only on Mali/API 35+).
 if [ -f build/gpu/panvk/libvulkan_panfrost.so ]; then
@@ -123,7 +130,7 @@ if [ -f build/gpu/panvk/libvulkan_panfrost.so ]; then
   } >> "$O/assets/NOTICES.txt"
   (cd "$O" && zip -q base.apk assets/NOTICES.txt)
 else
-  echo "build-apk.sh: no build/gpu/panvk/libvulkan_panfrost.so: PanVK unavailable; Mali may fall back to the system driver"
+  echo "build-apk.sh: missing: build/gpu/panvk/libvulkan_panfrost.so (PanVK ICD unavailable; Mali would use the system driver)"
 fi
 
 # The licenses of Turnip and libadrenotools, where the package carries them (above).
@@ -137,7 +144,7 @@ if [ -f build/camera/ISP.mediacapture ]; then
   cp build/camera/ISP.mediacapture "$O/assets/camera/"
   (cd "$O" && zip -q base.apk assets/camera/ISP.mediacapture)
 else
-  echo "build-apk.sh: no build/camera/ISP.mediacapture: guest camera unavailable"
+  echo "build-apk.sh: missing: build/camera/ISP.mediacapture (guest camera unavailable)"
 fi
 # The speaker's driver (scripts/build-audio.sh), which the app puts into the root at every boot
 # (app/src/.../GuestFiles.java).
@@ -146,7 +153,7 @@ if [ -f build/guest-audio/iDroidAudio.driver/iDroidAudio ]; then
   cp -R build/guest-audio/iDroidAudio.driver "$O/assets/audio/"
   (cd "$O" && zip -q -r base.apk assets/audio)
 else
-  echo "build-apk.sh: no build/guest-audio: iOS will have no sound device"
+  echo "build-apk.sh: missing: build/guest-audio (iOS audio device unavailable)"
 fi
 # GuestFiles installs the bundled daemons in /usr/libexec and registers their jobs.
 mkdir -p "$O/assets/daemons"
@@ -154,7 +161,7 @@ for daemon in build/guest-installer/idroid-installd build/guest-dns/idroid-dns; 
   if [ -f "$daemon" ]; then
     cp "$daemon" "$O/assets/daemons/"
   else
-    echo "build-apk.sh: no $daemon"
+    echo "build-apk.sh: missing: $daemon"
   fi
 done
 (cd "$O" && zip -q -r base.apk assets/daemons)
