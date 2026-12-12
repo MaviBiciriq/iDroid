@@ -3302,8 +3302,9 @@ int main(int argc, char** argv) {
             "  --no-batch       the bundle's creates and destroys one a call, not held and sent together\n"
             "  --no-frame-hint  no performance hint session of this process's threads, which each frame's\n"
             "                   time from its swap to the window's picture is reported to (frame_hint.hpp)\n"
-            "  --driver DIR     Vulkan through the driver in DIR (libvulkan_freedreno.so) in place of the\n"
-            "                   device's own, by libidroid_vulkan.so beside this program\n"
+            "  --driver DIR     enable libidroid_vulkan.so beside this program; with\n"
+            "                   IDROID_VULKAN_ICD_PATH it loads an app-private Mesa ICD directly,\n"
+            "                   otherwise libadrenotools substitutes the Android Vulkan HAL driver\n"
             "  --display RELAY  the panel's pictures go to the app as the GPU's buffers; RELAY is the\n"
             "                   command that runs the display link's relay as the app's user\n");
     return 2;
