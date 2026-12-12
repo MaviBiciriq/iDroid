@@ -395,8 +395,8 @@ them, and `scripts/build-apk.sh` adds their licenses to the package's notices
 
 The APK workflow also stages Mesa PanVK for Android from the immutable
 `panvk-kbase-v26.3.1` release asset. The downloaded binary is SHA-256
-verified by `scripts/build-panvk.sh`, checked for AArch64 and the
-`vk_icdGetInstanceProcAddr` export, then packaged as
+verified by `scripts/build-panvk.sh`, checked for AArch64 and the generic ICD
+exports (including loader negotiation), then packaged as
 `lib/arm64-v8a/libvulkan_panfrost.so`.
 
 At runtime, `Gpu.java` considers PanVK only on Android API 35+ devices with
