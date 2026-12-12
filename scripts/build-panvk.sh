@@ -22,8 +22,32 @@ ACTUAL="$(shasum -a 256 "$TMP" | awk '{print $1}')"
 }
 NDK="${ANDROID_NDK:-$HOME/dev/env/android-sdk/ndk/29.0.14206865}"
 NDK_BIN="$(echo "$NDK"/toolchains/llvm/prebuilt/*/bin)"
-"$NDK_BIN/llvm-nm" -D "$TMP" | grep -q 'vk_icdGetInstanceProcAddr$' || {
+NM="$NDK_BIN/llvm-nm"
+"$NM" -D "$TMP" | grep -q 'vk_icdGetInstanceProcAddr
+"$NDK_BIN/llvm-readelf" -h "$TMP" | grep -q 'AArch64' || {
+    echo "PanVK binary is not AArch64" >&2; exit 1;
+}
+if "$NDK_BIN/llvm-readelf" -d "$TMP" | grep -q 'libc.so.6'; then
+    echo "PanVK binary is glibc, not Android/Bionic" >&2
+    exit 1
+fi
+install -m 0644 "$TMP" "$OUT/libvulkan_panfrost.so"
+echo "PanVK $RELEASE staged at $OUT/libvulkan_panfrost.so"
+ || {
     echo "PanVK ICD entry point missing" >&2; exit 1;
+}
+"$NM" -D "$TMP" | grep -q 'vk_icdNegotiateLoaderICDInterfaceVersion
+"$NDK_BIN/llvm-readelf" -h "$TMP" | grep -q 'AArch64' || {
+    echo "PanVK binary is not AArch64" >&2; exit 1;
+}
+if "$NDK_BIN/llvm-readelf" -d "$TMP" | grep -q 'libc.so.6'; then
+    echo "PanVK binary is glibc, not Android/Bionic" >&2
+    exit 1
+fi
+install -m 0644 "$TMP" "$OUT/libvulkan_panfrost.so"
+echo "PanVK $RELEASE staged at $OUT/libvulkan_panfrost.so"
+ || {
+    echo "PanVK loader negotiation entry point missing" >&2; exit 1;
 }
 "$NDK_BIN/llvm-readelf" -h "$TMP" | grep -q 'AArch64' || {
     echo "PanVK binary is not AArch64" >&2; exit 1;
