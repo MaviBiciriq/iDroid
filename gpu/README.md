@@ -389,3 +389,33 @@ Turnip is Mesa's, under the MIT license; libadrenotools and its linkernsbypass a
 under the BSD 2-clause license. Neither is in this repository: `scripts/gpu-sources.sh` fetches
 them, and `scripts/build-apk.sh` adds their licenses to the package's notices
 (`build/gpu/driver/LICENSES.txt`).
+
+
+## Mali PanVK (experimental app-private ICD)
+
+The APK workflow also stages Mesa PanVK for Android from the immutable
+`panvk-kbase-v26.3.1` release asset. The downloaded binary is SHA-256
+verified by `scripts/build-panvk.sh`, checked for AArch64 and the
+`vk_icdGetInstanceProcAddr` export, then packaged as
+`lib/arm64-v8a/libvulkan_panfrost.so`.
+
+At runtime, `Gpu.java` considers PanVK only on Android API 35+ devices with
+`/dev/mali0`. It passes the app-private ICD path to `gpu-host`; the existing
+Vulkan shim opens the ICD directly through `vk_icdGetInstanceProcAddr`.
+This deliberately bypasses libadrenotools' Adreno/HWVulkan replacement path:
+PanVK is a normal Mesa ICD, not a Qualcomm Turnip driver or Android HAL module.
+The system driver remains first in automatic mode unless PanVK was the last
+successful driver; Turnip remains an independent fallback on supported
+Adreno devices.
+
+**Important compatibility gate:** loading PanVK and enumerating Mali-G615 do
+not prove that iDroid can render iOS. The current metal2vulkan runtime has a
+strict Vulkan feature/limit floor. PanVK's published G615 feature matrix still
+marks several graphics features required by that floor as unavailable
+(including geometry/tessellation-related capabilities and multi-viewport).
+The host therefore refuses the device when it is below the floor and continues
+to the next driver; no Vulkan feature is fabricated. Full iDroid Mali support
+requires either implementing the missing PanVK features or adding correct
+fallbacks in metal2vulkan, then passing the existing GPU regression and
+end-to-end iOS rendering tests. This integration is the app-private ICD
+packaging/loading milestone, not a claim of completed Metal-on-PanVK support.
