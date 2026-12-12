@@ -5,6 +5,8 @@ package dev.idroid.panel;
 import android.content.Context;
 import android.hardware.display.DisplayManager;
 import android.provider.Settings;
+import android.system.ErrnoException;
+import android.system.Os;
 import android.util.Log;
 import android.view.Display;
 
@@ -182,7 +184,10 @@ final class Gpu {
             boolean watch = Device.current(c) == Device.WATCH;
             boolean stuck = false;
             for (int pass = 0; pass < (watch ? 2 : 1) && !stuck; pass++)
-            for (String driverName : drivers(c, null)) {
+            // Reuse the last successful driver where its package/system stamp still matches.
+            // Otherwise this probe could silently re-test PanVK even after the user selected
+            // the system ICD in the saved preference.
+            for (String driverName : drivers(c, home)) {
                 List<String> cmd = new ArrayList<>();
                 cmd.add(host.getPath());
                 cmd.addAll(driver(c, driverName));
@@ -214,12 +219,20 @@ final class Gpu {
         boolean turnip = carriesTurnip(c) && !mali;
         List<String> order = new ArrayList<>();
         if (home != null) {
-            List<String> saved = Kernel.lines(new File(home, DRIVER));
+            File savedFile = new File(home, DRIVER);
+            List<String> saved = Kernel.lines(savedFile);
             if (saved.size() >= 2 && saved.get(1).equals(stamp(c))) {
                 String previous = saved.get(0);
                 if ((previous.equals("panvk") && panvk)
-                        || (previous.equals("system"))
-                        || (previous.equals("turnip") && turnip)) order.add(previous);
+                        || previous.equals("system")
+                        || (previous.equals("turnip") && turnip)) {
+                    order.add(previous);
+                }
+            } else if (savedFile.exists()) {
+                Log.w(TAG, "ignoring stale or malformed GPU driver preference: "
+                        + savedFile.getAbsolutePath());
+            } else {
+                Log.i(TAG, "no saved GPU driver preference: " + savedFile.getAbsolutePath());
             }
         }
         // On a fresh Mali install, test PanVK first. If it falls below metal2vulkan's
@@ -266,11 +279,24 @@ final class Gpu {
     /** Records the driver that took the device, with this package's and this system's stamp. */
     private static void remember(Context c, File home, String driverName) {
         if (home == null) return;
+        File target = new File(home, DRIVER);
+        File temporary = new File(home, DRIVER + ".new");
         String record = driverName + "\n" + stamp(c) + "\n";
-        try (OutputStream out = new FileOutputStream(new File(home, DRIVER))) {
-            out.write(record.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            Log.w(TAG, "cannot record the GPU's driver", e);
+        try {
+            if (!home.isDirectory() && !home.mkdirs())
+                throw new IOException("cannot create GPU home " + home.getAbsolutePath());
+            // Write and sync a sibling file first, then atomically replace the preference.
+            // A process exit during the write must not leave a truncated driver selection.
+            try (FileOutputStream out = new FileOutputStream(temporary)) {
+                out.write(record.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                out.getFD().sync();
+            }
+            Os.rename(temporary.getAbsolutePath(), target.getAbsolutePath());
+            Log.i(TAG, "GPU driver preference saved: " + target.getAbsolutePath()
+                    + " (" + driverName + ")");
+        } catch (IOException | ErrnoException e) {
+            temporary.delete();
+            Log.w(TAG, "cannot record the GPU's driver at " + target.getAbsolutePath(), e);
         }
     }
 
