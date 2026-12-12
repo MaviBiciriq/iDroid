@@ -209,19 +209,23 @@ final class Gpu {
      * driver, PanVK on Mali, and Turnip where packaged.
      */
     private static List<String> drivers(Context c, File home) {
+        boolean mali = new File("/dev/mali0").exists();
         boolean panvk = carriesPanvk(c);
-        boolean turnip = carriesTurnip(c);
+        boolean turnip = carriesTurnip(c) && !mali;
         List<String> order = new ArrayList<>();
         if (home != null) {
             List<String> saved = Kernel.lines(new File(home, DRIVER));
             if (saved.size() >= 2 && saved.get(1).equals(stamp(c))) {
                 String previous = saved.get(0);
                 if ((previous.equals("panvk") && panvk)
+                        || (previous.equals("system"))
                         || (previous.equals("turnip") && turnip)) order.add(previous);
             }
         }
-        if (!order.contains("system")) order.add("system");
+        // On a fresh Mali install, test PanVK first. If it falls below metal2vulkan's
+        // floor, the vendor's system ICD is the safe fallback and is remembered.
         if (panvk && !order.contains("panvk")) order.add("panvk");
+        if (!order.contains("system")) order.add("system");
         if (turnip && !order.contains("turnip")) order.add("turnip");
         return order;
     }
