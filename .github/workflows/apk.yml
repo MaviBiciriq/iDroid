@@ -159,7 +159,36 @@ jobs:
         run: |
           scripts/build-apk.sh | tee build/apk.log
           # Every part is in it: build-apk.sh only warns about a missing one.
-          if grep '^build-apk.sh: no' build/apk.log; then exit 1; fi
+          if grep '^build-apk.sh: missing:' build/apk.log; then
+            echo "::error::APK is missing one or more required build components"
+            exit 1
+          fi
+          # Verify that the GPU components made it into the APK, not merely into build/gpu.
+          python3 - build/apk/idroid.apk <<'PY'
+          import sys
+          import zipfile
+
+          apk_path = sys.argv[1]
+          required = (
+              "lib/arm64-v8a/libikernel.so",
+              "lib/arm64-v8a/libidroidpanel.so",
+              "lib/arm64-v8a/libgpuhost.so",
+              "lib/arm64-v8a/libreims_vgpu.so",
+              "lib/arm64-v8a/libreims_vgpu_compile.so",
+              "lib/arm64-v8a/libidroid_vulkan.so",
+              "lib/arm64-v8a/libvulkan_freedreno.so",
+              "lib/arm64-v8a/libvulkan_panfrost.so",
+              "assets/gpu/reims-graphics.bundle/reims-graphics",
+          )
+          with zipfile.ZipFile(apk_path) as archive:
+              entries = set(archive.namelist())
+          missing = [entry for entry in required if entry not in entries]
+          if missing:
+              for entry in missing:
+                  print(f"APK missing required entry: {entry}", file=sys.stderr)
+              raise SystemExit(1)
+          print(f"APK contents verified: {len(required)} required entries present")
+          PY
           NAME=iDroid-${GITHUB_REF_NAME//\//-}
           [[ "$GITHUB_REF" == refs/tags/* ]] || NAME=iDroid-$(git rev-parse --short HEAD)
           mkdir -p out && cp build/apk/idroid.apk "out/$NAME.apk"
