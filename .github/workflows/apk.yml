@@ -149,10 +149,14 @@ jobs:
           mkdir -p build
           if [ -n "$KEYSTORE" ]; then
             echo "$KEYSTORE" | base64 --decode > build/debug.keystore
-          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            echo "::error::a release needs the project's key (secret ANDROID_KEYSTORE)"; exit 1
+            # The build script uses this alias and password for every signed APK.
+            keytool -list -keystore build/debug.keystore -storepass android -alias debug >/dev/null
+            echo "Signing with the persistent fork keystore (RSA key, alias debug)"
+          elif [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            echo "::warning::no ANDROID_KEYSTORE secret: this PR-only APK uses a temporary key"
           else
-            echo "::warning::no ANDROID_KEYSTORE secret: signed with a key made for this run"
+            echo "::error::Set the repository Actions secret ANDROID_KEYSTORE to the base64-encoded fork keystore. Refusing to create an un-updatable APK."
+            exit 1
           fi
 
       - name: APK
