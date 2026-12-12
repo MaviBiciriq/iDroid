@@ -13,6 +13,7 @@
 // The direct ICD handle is kept alive for the host's lifetime.
 #include <dlfcn.h>
 #include <pthread.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -37,16 +38,40 @@ static void open_loader(void) {
             fprintf(stderr, "libidroid_vulkan: cannot load ICD %s: %s\n", icd, dlerror());
             return;  // Do not fall through to Turnip when PanVK was explicitly requested.
         }
-        target = (GetInstanceProcAddr)dlsym(icd_handle, "vk_icdGetInstanceProcAddr");
-        if (!target)
-            target = (GetInstanceProcAddr)dlsym(icd_handle, "vkGetInstanceProcAddr");
-        if (!target) {
-            fprintf(stderr, "libidroid_vulkan: ICD %s has no ICD entry point: %s\n", icd, dlerror());
+        // PanVK's direct-load smoke test negotiates ICD interface version 5
+        // before requesting vkCreateInstance and the remaining entry points.
+        typedef int32_t (*NegotiateLoaderICDInterfaceVersion)(uint32_t *version);
+        NegotiateLoaderICDInterfaceVersion negotiate =
+            (NegotiateLoaderICDInterfaceVersion)dlsym(
+                icd_handle, "vk_icdNegotiateLoaderICDInterfaceVersion");
+        if (!negotiate) {
+            fprintf(stderr, "libidroid_vulkan: ICD %s has no loader negotiation entry point: %s\\n",
+                    icd, dlerror());
             dlclose(icd_handle);
             icd_handle = NULL;
             return;
         }
-        fprintf(stderr, "libidroid_vulkan: direct ICD loaded: %s\n", icd);
+        uint32_t interface_version = 5;
+        int32_t negotiation_result = negotiate(&interface_version);
+        if (negotiation_result != 0) {
+            fprintf(stderr, "libidroid_vulkan: ICD %s rejected loader interface 5 (result=%d)\\n",
+                    icd, negotiation_result);
+            dlclose(icd_handle);
+            icd_handle = NULL;
+            return;
+        }
+
+        target = (GetInstanceProcAddr)dlsym(icd_handle, "vk_icdGetInstanceProcAddr");
+        if (!target)
+            target = (GetInstanceProcAddr)dlsym(icd_handle, "vkGetInstanceProcAddr");
+        if (!target) {
+            fprintf(stderr, "libidroid_vulkan: ICD %s has no ICD entry point: %s\\n", icd, dlerror());
+            dlclose(icd_handle);
+            icd_handle = NULL;
+            return;
+        }
+        fprintf(stderr, "libidroid_vulkan: direct ICD loaded: %s (loader interface %u)\\n",
+                icd, interface_version);
         return;
     }
 
