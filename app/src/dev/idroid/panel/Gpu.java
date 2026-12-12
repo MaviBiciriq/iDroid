@@ -167,9 +167,9 @@ final class Gpu {
     /**
      * Can this device's GPU draw for iOS? The host is started as a boot starts it (without
      * the display, on a socket of its own) and asked nothing: it listens once the library
-     * has taken the device. The system driver is tried first, then PanVK on Mali and
-     * Turnip where the package carries it (a previously successful alternate is tried first).
-     * A few seconds; not on the main thread.
+     * has taken the device. On a fresh Mali setup PanVK is tried first, then the system
+     * ICD; a previously successful driver is remembered and tried first on later boots.
+     * Turnip remains available on supported non-Mali devices. A few seconds; not on the main thread.
      */
     static Probe probe(Context c) {
         File host = new File(c.getApplicationInfo().nativeLibraryDir, HOST);
