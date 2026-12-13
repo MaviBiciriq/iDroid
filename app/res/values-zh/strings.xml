@@ -10,8 +10,8 @@
     <string name="back">上一步</string>
     <string name="retry">重新检测</string>
 
-    <string name="welcome_title">欢迎使用 iDroid</string>
-    <string name="welcome_body">iDroid 在这个 App 里运行 iPhone 的系统 iOS。\n\n第一次启动前，App 会检查这台设备，然后从 Apple 的服务器下载 iOS 固件（约 %1$s）并做准备。固件是 Apple 的软件，下载即表示你同意按 Apple 的许可协议使用它。\n\n这些只需要做一次，比较花时间。下载期间可以离开 App。</string>
+    <string name="welcome_title">欢迎使用 iDroid Mali</string>
+    <string name="welcome_body">iDroid Mali 在这个 App 里运行 iPhone 的系统 iOS。\n\n第一次启动前，App 会检查这台设备，然后从 Apple 的服务器下载 iOS 固件（约 %1$s）并做准备。固件是 Apple 的软件，下载即表示你同意按 Apple 的许可协议使用它。\n\n这些只需要做一次，比较花时间。下载期间可以离开 App。</string>
     <string name="welcome_start">开始</string>
     <string name="welcome_choose">选择要运行的设备。其他设备以后可以在设置里添加。</string>
     <string name="welcome_download">需下载 %1$s</string>
@@ -169,7 +169,7 @@
     <string name="logs_failed">收集日志失败：%1$s</string>
     <string name="settings_about">关于</string>
     <string name="settings_licenses">开源许可</string>
-    <string name="about_body">iDroid 在一个 Android App 里运行 iPhone 的系统 iOS，直接跑在这台设备的处理器上。</string>
+    <string name="about_body">iDroid Mali 在一个 Android App 里运行 iPhone 的系统 iOS，直接跑在这台设备的处理器上。</string>
     <string name="about_site">网站</string>
     <string name="about_source">源代码</string>
     <string name="about_releases">所有版本</string>
@@ -182,7 +182,7 @@
     <string name="licenses_robot">Android 机器人（Google）</string>
     <string name="licenses_missing">这个版本没有 %1$s。</string>
 
-    <string name="update_title">iDroid %1$s 已发布（当前 %2$s）</string>
+    <string name="update_title">iDroid Mali %1$s 已发布（当前 %2$s）</string>
     <string name="update_no_notes">这个版本没有更新说明。</string>
     <string name="update_download">下载</string>
     <string name="update_later">稍后</string>
