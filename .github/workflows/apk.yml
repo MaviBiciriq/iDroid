@@ -4,8 +4,9 @@
 # once (not a pre-release), which the app's check for new versions offers (UpdateCheck.java).
 #
 # Signing: ANDROID_KEYSTORE may provide a fixed key. Otherwise the workflow keeps
-# build/debug.keystore in the GitHub Actions cache so later builds use the same key
-# without exposing it in this public repository or requiring a repository secret.
+# build/debug.keystore in the repository's Actions cache so later builds use the same key
+# without committing the keystore or requiring a repository secret. The APK workflow does
+# not run on pull_request: fork PR workflows can restore base-branch caches.
 name: APK
 
 on:
@@ -13,16 +14,11 @@ on:
     branches: [main, feature/panvk-g615-integration]
     tags: ['v*']
     paths-ignore: ['site/**', '**/*.md', '.github/workflows/site.yml', '.github/workflows/issues.yml', '.github/workflows/pr-review.yml', '.github/workflows/docker.yml', '.github/ISSUE_TEMPLATE/**', '.github/scripts/**', '.github/prompts/**']
-  pull_request:
-    paths-ignore: ['site/**', '**/*.md', '.github/workflows/site.yml', '.github/workflows/issues.yml', '.github/workflows/pr-review.yml', '.github/workflows/docker.yml', '.github/ISSUE_TEMPLATE/**', '.github/scripts/**', '.github/prompts/**']
   workflow_dispatch:
 
-# A pull request's newer push ends its older run. A run on main or a tag goes to its end: it is
-# the one whose kept builds (the caches below) every pull request reads, and ended early it keeps
-# none, so each pull request would build Turnip and the Metal bundle for itself.
+# Serialize builds per ref so two first-time runs cannot race to initialize the signing-key cache.
 concurrency:
   group: apk-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
