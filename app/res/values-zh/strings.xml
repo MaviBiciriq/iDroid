@@ -41,7 +41,7 @@
     <string name="gpu_title">图形</string>
     <string name="gpu_body">iOS 尽量用这台设备的 GPU 绘制。没有 GPU 时 iOS 用处理器绘制：能用，但很慢。</string>
     <string name="gpu_checking">正在检测 GPU…</string>
-    <string name="gpu_ok">GPU 可以为 iOS 绘制。</string>
+    <string name="gpu_ok">GPU 主机已启动；实际渲染兼容性尚未全面测试。</string>
     <string name="gpu_apps">GPU 可以绘制手表的表盘和应用；屏幕由处理器合成。</string>
     <string name="gpu_no_host">这个版本的 App 不带 GPU 支持：iOS 将用处理器绘制。</string>
     <string name="gpu_refused">GPU 无法为 iOS 绘制：iOS 将用处理器绘制（较慢）。</string>
@@ -161,6 +161,11 @@
     <string name="settings_turnip_ubwc_hint">启用 UBWC 和标志提示</string>
     <string name="settings_turnip_ubwc">启用 UBWC</string>
     <string name="settings_turnip_sysmem">系统内存回退模式</string>
+    <string name="settings_mali_gpu">Mali GPU 驱动</string>
+    <string name="settings_mali_gpu_detail">%1$s · 下次启动生效；强制驱动失败时将使用 CPU 渲染</string>
+    <string name="settings_mali_auto">自动（优先 PanVK，系统驱动回退）</string>
+    <string name="settings_mali_panvk">仅 PanVK（强制测试）</string>
+    <string name="settings_mali_system">仅 Android 系统 Vulkan 驱动</string>
     <string name="settings_feedback">反馈问题</string>
     <string name="settings_feedback_detail">在 GitHub 上提交：问题报告、提问或建议</string>
     <string name="settings_logs">分享日志</string>
