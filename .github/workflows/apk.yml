@@ -16,9 +16,10 @@ on:
     paths-ignore: ['site/**', '**/*.md', '.github/workflows/site.yml', '.github/workflows/issues.yml', '.github/workflows/pr-review.yml', '.github/workflows/docker.yml', '.github/ISSUE_TEMPLATE/**', '.github/scripts/**', '.github/prompts/**']
   workflow_dispatch:
 
-# Serialize builds per ref so two first-time runs cannot race to initialize the signing-key cache.
+# Keep only the newest build per ref; stale builds must not publish an APK signed with an old key.
 concurrency:
   group: apk-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
