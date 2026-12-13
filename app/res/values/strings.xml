@@ -43,7 +43,7 @@
     <string name="gpu_title">Graphics</string>
     <string name="gpu_body">iOS draws with this device\'s GPU where it can. Without it, iOS draws on the processor: it works, but slowly.</string>
     <string name="gpu_checking">Checking the GPU…</string>
-    <string name="gpu_ok">The GPU can draw for iOS.</string>
+    <string name="gpu_ok">The GPU host started; actual rendering support is not fully tested.</string>
     <string name="gpu_apps">The GPU can draw the faces and apps of the watch; the screen is put together on the processor.</string>
     <string name="gpu_no_host">This build of the app has no GPU support: iOS will draw on the processor.</string>
     <string name="gpu_refused">The GPU cannot draw for iOS: iOS will draw on the processor (slower).</string>
@@ -163,6 +163,11 @@
     <string name="settings_turnip_ubwc_hint">UBWC On + Flag Hint</string>
     <string name="settings_turnip_ubwc">UBWC On</string>
     <string name="settings_turnip_sysmem">Sysmem Fallback</string>
+    <string name="settings_mali_gpu">Mali GPU driver</string>
+    <string name="settings_mali_gpu_detail">%1$s · applies on next boot; a failed forced driver uses CPU rendering</string>
+    <string name="settings_mali_auto">Automatic (PanVK first, system fallback)</string>
+    <string name="settings_mali_panvk">PanVK only (forced test)</string>
+    <string name="settings_mali_system">Android system Vulkan only</string>
     <string name="settings_feedback">Report a problem</string>
     <string name="settings_feedback_detail">On GitHub: a bug report, a question or an idea</string>
     <string name="settings_logs">Share logs</string>
