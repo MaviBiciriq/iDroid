@@ -58,6 +58,32 @@ final class Gpu {
     /** Beside the root: the driver the last host that took a device had, "turnip" or "system". */
     private static final String DRIVER = "gpu-driver";
 
+    /** Driver selection for Mali devices; strict modes are used to isolate driver faults. */
+    enum MaliMode {
+        AUTO(R.string.settings_mali_auto),
+        PANVK(R.string.settings_mali_panvk),
+        SYSTEM(R.string.settings_mali_system);
+
+        private static final String PREF = "mali_gpu_mode";
+        final int label;
+
+        MaliMode(int label) {
+            this.label = label;
+        }
+
+        static MaliMode current(Context c) {
+            String saved = c.getSharedPreferences("panel", Context.MODE_PRIVATE)
+                    .getString(PREF, AUTO.name());
+            try { return valueOf(saved); }
+            catch (IllegalArgumentException e) { return AUTO; }
+        }
+
+        void save(Context c) {
+            c.getSharedPreferences("panel", Context.MODE_PRIVATE)
+                    .edit().putString(PREF, name()).apply();
+        }
+    }
+
     enum TurnipMode {
         SAFE(R.string.settings_turnip_safe, "TU_DEBUG=noubwc"),
         UBWC_HINT(R.string.settings_turnip_ubwc_hint, "TU_DEBUG=", "FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1"),
@@ -167,8 +193,9 @@ final class Gpu {
     enum Probe { YES, APPS, NO_HOST, REFUSED }
 
     /**
-     * Can this device's GPU draw for iOS? The host is started as a boot starts it (without
-     * the display, on a socket of its own) and asked nothing: it listens once the library
+     * Can this device initialize the GPU host? This probe only checks that the host takes
+     * the device and listens; it does not run rendering pipelines or verify display output.
+     * The host is started as a boot starts it (without the display, on a socket of its own):
      * has taken the device. On a fresh Mali setup PanVK is tried first, then the system
      * ICD; a previously successful driver is remembered and tried first on later boots.
      * Turnip remains available on supported non-Mali devices. A few seconds; not on the main thread.
@@ -218,6 +245,25 @@ final class Gpu {
         boolean panvk = carriesPanvk(c);
         boolean turnip = carriesTurnip(c) && !mali;
         List<String> order = new ArrayList<>();
+
+        // Strict modes make PanVK and the vendor's system ICD directly comparable.
+        // They intentionally do not fall through to another GPU driver: if the forced
+        // driver cannot initialize, Gpu.start() leaves iOS on the CPU renderer instead.
+        if (mali && panvk) {
+            MaliMode mode = MaliMode.current(c);
+            if (mode == MaliMode.PANVK) {
+                Log.i(TAG, "Mali GPU mode: PanVK only");
+                order.add("panvk");
+                return order;
+            }
+            if (mode == MaliMode.SYSTEM) {
+                Log.i(TAG, "Mali GPU mode: system Vulkan only");
+                order.add("system");
+                return order;
+            }
+            Log.i(TAG, "Mali GPU mode: automatic");
+        }
+
         if (home != null) {
             File savedFile = new File(home, DRIVER);
             List<String> saved = Kernel.lines(savedFile);
@@ -235,8 +281,7 @@ final class Gpu {
                 Log.i(TAG, "no saved GPU driver preference: " + savedFile.getAbsolutePath());
             }
         }
-        // On a fresh Mali install, test PanVK first. If it falls below metal2vulkan's
-        // floor, the vendor's system ICD is the safe fallback and is remembered.
+        // In automatic mode, a fresh Mali install tries PanVK first, then the system ICD.
         if (panvk && !order.contains("panvk")) order.add("panvk");
         if (!order.contains("system")) order.add("system");
         if (turnip && !order.contains("turnip")) order.add("turnip");
