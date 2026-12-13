@@ -216,6 +216,11 @@ public final class SettingsActivity extends Activity {
             row(group(null), getString(R.string.settings_turnip_mode),
                     getString(R.string.settings_turnip_detail, getString(mode.label)), v -> chooseTurnipMode(mode));
         }
+        if (Gpu.carriesPanvk(this)) {
+            Gpu.MaliMode mode = Gpu.MaliMode.current(this);
+            row(group(null), getString(R.string.settings_mali_gpu),
+                    getString(R.string.settings_mali_gpu_detail, getString(mode.label)), v -> chooseMaliMode(mode));
+        }
         g = group(null);
         if (Device.current(this) == Device.PHONE)
             row(g, getString(R.string.clip_title), getString(R.string.clip_detail), v -> GuestClipboard.menu(this));
@@ -235,6 +240,21 @@ public final class SettingsActivity extends Activity {
         for (int i = 0; i < modes.length; i++) labels[i] = getString(modes[i].label);
         new android.app.AlertDialog.Builder(this)
                 .setTitle(R.string.settings_turnip_mode)
+                .setSingleChoiceItems(labels, current.ordinal(), (dialog, which) -> {
+                    modes[which].save(this);
+                    dialog.dismiss();
+                    render();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void chooseMaliMode(Gpu.MaliMode current) {
+        Gpu.MaliMode[] modes = Gpu.MaliMode.values();
+        String[] labels = new String[modes.length];
+        for (int i = 0; i < modes.length; i++) labels[i] = getString(modes[i].label);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.settings_mali_gpu)
                 .setSingleChoiceItems(labels, current.ordinal(), (dialog, which) -> {
                     modes[which].save(this);
                     dialog.dismiss();
